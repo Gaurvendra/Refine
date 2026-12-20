@@ -1,0 +1,58 @@
+name: Refine offline release
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/offline.yml'
+      - '*.swift'
+      - '*.cpp'
+      - '*.hpp'
+      - '*.sh'
+      - 'CMakeLists.txt'
+      - 'models.sha256'
+      - 'Info.plist'
+      - 'scripts/**'
+      - 'tests/**'
+permissions:
+  contents: read
+concurrency:
+  group: refine-release
+  cancel-in-progress: false
+jobs:
+  package:
+    if: github.repository == 'Gaurvendra/Refine' && github.ref == 'refs/heads/main'
+    runs-on: macos-15
+    timeout-minutes: 100
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Type-check Swift and test prompts, setup and release assembly
+        run: |
+          ./tests/check.sh
+          ./tests/release.sh
+      - name: Build the app, mount the DMG and test all models
+        run: ./build.sh --package
+      - name: Save complete disk image for seven days
+        uses: actions/upload-artifact@v4
+        with:
+          name: Refine-1.0-Offline
+          path: outputs/Refine-1.0-Offline.dmg
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+      - name: Split the image for GitHub and verify reassembly
+        run: ./scripts/release.sh
+      - name: Publish the first verified 1.0 build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view v1.0.0 >/dev/null 2>&1; then
+            echo "Release already exists. The new image is available in this run's artifact."
+            exit 0
+          fi
+          folder=$(cat outputs/release-path.txt)
+          gh release create v1.0.0 --target "$GITHUB_SHA" --title "Refine 1.0 for Apple silicon" --notes-file RELEASE.md "$folder/Download-Refine.zip" "$folder/"*.sha256 "$folder/"*.part??

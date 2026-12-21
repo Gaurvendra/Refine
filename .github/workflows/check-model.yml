@@ -1,0 +1,28 @@
+name: Check RoBERTa export
+on:
+  push:
+    branches: [refine-2]
+    paths: ['.github/workflows/check-model.yml']
+permissions: {contents: read}
+jobs:
+  validate:
+    runs-on: macos-15
+    steps:
+      - run: |
+          set -e
+          curl -fLsS --retry 3 https://github.com/microsoft/onnxruntime/releases/download/v1.24.4/onnxruntime-osx-arm64-1.24.4.tgz -o ort.tgz
+          tar xzf ort.tgz
+          ls onnxruntime*/lib
+          otool -L onnxruntime*/lib/libonnxruntime.dylib
+          for f in labels.txt tokenizer.json verb-form-vocab.txt gector-int8.onnx; do
+            curl -fsSL --retry 3 https://huggingface.co/Zaid-Hossain/gector-roberta-onnx/resolve/090bbffce6ebae66186313105b70242e3ee9252a/$f -o "$f"
+          done
+          shasum -a 256 *.txt *.json *.onnx ort.tgz
+          head -12 labels.txt
+          head -2 verb-form-vocab.txt
+          python3 - <<'PY'
+          import json
+          t=json.load(open('tokenizer.json'))
+          for k in ['added_tokens','pre_tokenizer','post_processor','padding','normalizer']:print(k,str(t[k])[:800])
+          print(t['model']['merges'][:5])
+          PY

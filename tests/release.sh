@@ -7,7 +7,7 @@ mkdir -p "$tmp/outputs" "$tmp/scripts" "$tmp/bin"
 cp scripts/download.sh "$tmp/scripts/"
 sed 's/split -b 1800m/split -b 128/' scripts/release.sh > "$tmp/scripts/release.sh"
 cd "$tmp"
-image=Refine-1.0-Offline.dmg
+image=Refine-1.1-Offline.dmg
 dd if=/dev/urandom of="outputs/$image" bs=512 count=1 2>/dev/null
 bash scripts/release.sh
 dir=$(cat outputs/release-path.txt)

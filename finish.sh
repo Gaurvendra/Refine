@@ -24,7 +24,7 @@ mv "$app" "$stage/Refine.app"
 ln -s /Applications "$stage/Applications"
 hdiutil create -volname "Refine Offline" -fs HFS+ -srcfolder "$stage" -format UDZO "$scratch/Refine.dmg"
 hdiutil verify "$scratch/Refine.dmg"
-name=Refine-1.0-Offline
+name=Refine-1.1-Offline
 dmg="$downloads/$name.dmg"
 i=1
 if [[ "$mode" == --package && -e "$dmg" ]]; then
@@ -46,6 +46,7 @@ manifest="$PWD/models.sha256"
 (cd "$imageApp/Contents/Resources" && shasum -a 256 -c "$manifest")
 if [[ "$mode" == --package ]]; then
     ./tests/installed.sh "$imageApp"
+    ./scripts/make-update.sh "$stage/Refine.app"
     exit 0
 fi
 if [[ -e "$apps/Refine.app" || -L "$apps/Refine.app" || -e /Applications/Refine.app ]]; then

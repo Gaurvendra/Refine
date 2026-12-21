@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-image=Refine-1.0-Offline.dmg
+image=Refine-1.1-Offline.dmg
 [[ -f outputs/$image ]]
 out=$(mktemp -d "$PWD/outputs/release.XXXXXX")
 cp scripts/download.sh "$out/Download-Refine.command"

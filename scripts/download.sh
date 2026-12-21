@@ -1,8 +1,8 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")"
-image=Refine-1.0-Offline.dmg
-base=https://github.com/Gaurvendra/Refine/releases/download/v1.0.0
+image=Refine-1.1-Offline.dmg
+base=https://github.com/Gaurvendra/Refine/releases/download/v1.1.0
 parts=()
 while read -r hash name; do
     [[ "$name" == "$image.part"[a-z][a-z] ]] || exit 1

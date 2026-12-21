@@ -39,20 +39,20 @@ jobs:
       - name: Save complete disk image for seven days
         uses: actions/upload-artifact@v4
         with:
-          name: Refine-1.0-Offline
-          path: outputs/Refine-1.0-Offline.dmg
+          name: Refine-1.1-Offline
+          path: outputs/Refine-1.1-Offline.dmg
           compression-level: 0
           retention-days: 7
           if-no-files-found: error
       - name: Split the image for GitHub and verify reassembly
         run: ./scripts/release.sh
-      - name: Publish the first verified 1.0 build
+      - name: Publish the first verified 1.1 build
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view v1.0.0 >/dev/null 2>&1; then
+          if gh release view v1.1.0 >/dev/null 2>&1; then
             echo "Release already exists. The new image is available in this run's artifact."
             exit 0
           fi
           folder=$(cat outputs/release-path.txt)
-          gh release create v1.0.0 --target "$GITHUB_SHA" --title "Refine 1.0 for Apple silicon" --notes-file RELEASE.md "$folder/Download-Refine.zip" "$folder/"*.sha256 "$folder/"*.part??
+          gh release create v1.1.0 --target "$GITHUB_SHA" --title "Refine 1.1 for Apple silicon" --notes-file RELEASE.md "outputs/Update-Refine-1.1.zip" "$folder/Download-Refine.zip" "$folder/"*.sha256 "$folder/"*.part??

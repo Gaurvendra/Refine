@@ -6,12 +6,15 @@
 
 ## Get Refine
 
+**Upgrading from 1.0?** Quit Refine from the pencil menu. Download Update-Refine-1.1.zip from the 1.1 release, extract the entire folder and double-click Update Refine.command. It verifies and reuses the installed models, tests the new app and keeps the previous copy alongside it with a .backup-1.0 suffix. If macOS requires it, re-enable Accessibility for the updated app.
+
+
 [Releases](https://github.com/Gaurvendra/Refine/releases) · [Mac build status](https://github.com/Gaurvendra/Refine/actions) · [Download source](https://github.com/Gaurvendra/Refine/archive/refs/heads/main.zip)
 
 ### Install from source and create a shareable DMG
 
 1. Download the source ZIP, extract it to a writable folder and double-click **Install-Refine.command**. Keep the folder together. If macOS asks for Apple Command Line Tools, finish installing them and run the command again. A one-time internet connection and about 32 GB free are recommended.
-2. Setup builds the Swift editor and llama.cpp worker, downloads the three model files and verifies each SHA-256 checksum. It creates **Refine-1.0-Offline.dmg** in Downloads, mounts it, tests a copy, then installs Refine in your home Applications folder and launches it. Existing apps and disk images are preserved.
+2. Setup builds the Swift editor and llama.cpp worker, downloads the three model files and verifies each SHA-256 checksum. It creates **Refine-1.1-Offline.dmg** in Downloads, mounts it, tests a copy, then installs Refine in your home Applications folder and launches it. Existing apps and disk images are preserved.
 3. On first launch, choose **Enable shortcut** and grant Refine Accessibility permission in System Settings to edit selections in other apps. Choose **Use editor only** to work without that permission. The pencil menu reopens Settings.
 
 ### Offline installer
@@ -28,7 +31,7 @@ Share only the **finished DMG** over an external drive that supports files large
 | 1.7B | 1.83 GB | Everyday writing, default |
 | 4B | 4.28 GB | More complex revisions |
 
-Only the selected model runs. Refine releases it after each request. Advanced settings include CPU-only inference, spelling conventions, shortcut choices and optional immediate replacement for simple grammar edits. Review is the default. Models can change meaning, so check important text, code, names and numbers.
+Refine 1.1 preloads the selected model, reuses its editing instructions and removes each draft and answer from the context before the next request. The model unloads after five idle minutes, when you change model or processor, or on quit. Advanced settings include CPU-only inference, spelling conventions, shortcut choices and optional immediate replacement for simple grammar edits. Review is the default. Models can change meaning, so check important text, code, names and numbers.
 
 ## Optional Murmur handoff
 

@@ -1,6 +1,9 @@
 import SwiftUI
 import Carbon
 import ApplicationServices
+import Darwin
+
+signal(SIGPIPE, SIG_IGN)
 
 final class Refine: NSObject, NSApplicationDelegate, ObservableObject {
     @Published var source = ""
@@ -17,13 +20,22 @@ final class Refine: NSObject, NSApplicationDelegate, ObservableObject {
     @Published var listening = false
     @Published var focusRequest = 0
     @Published var keyOK = false
-    @Published var size = WritingModel(rawValue: UserDefaults.standard.string(forKey:"size") ?? "") ?? WritingModel.medium { didSet { UserDefaults.standard.set(size.rawValue,forKey:"size") } }
-    @Published var mode = UserDefaults.standard.string(forKey:"mode") ?? "Grammar" { didSet { UserDefaults.standard.set(mode,forKey:"mode") } }
-    @Published var dialect = UserDefaults.standard.string(forKey:"dialect") ?? "Original" { didSet { UserDefaults.standard.set(dialect,forKey:"dialect") } }
-    @Published var cpu = UserDefaults.standard.bool(forKey:"cpu") { didSet { UserDefaults.standard.set(cpu,forKey:"cpu") } }
+    @Published var size = WritingModel(rawValue: UserDefaults.standard.string(forKey:"size") ?? "") ?? WritingModel.medium { didSet { UserDefaults.standard.set(size.rawValue,forKey:"size"); prepareModel() } }
+    @Published var mode = UserDefaults.standard.string(forKey:"mode") ?? "Grammar" { didSet { UserDefaults.standard.set(mode,forKey:"mode"); prepareModel() } }
+    @Published var dialect = UserDefaults.standard.string(forKey:"dialect") ?? "Original" { didSet { UserDefaults.standard.set(dialect,forKey:"dialect"); prepareModel() } }
+    @Published var cpu = UserDefaults.standard.bool(forKey:"cpu") { didSet { UserDefaults.standard.set(cpu,forKey:"cpu"); prepareModel() } }
     @Published var direct = UserDefaults.standard.bool(forKey:"direct") { didSet { UserDefaults.standard.set(direct,forKey:"direct") } }
     @Published var murmur = UserDefaults.standard.bool(forKey:"murmur") { didSet { UserDefaults.standard.set(murmur,forKey:"murmur") } }
     @Published var key = UserDefaults.standard.string(forKey:"key") ?? "R" { didSet { UserDefaults.standard.set(key,forKey:"key") } }
+    private var preparation: DispatchWorkItem?
+    private func prepareModel() {
+        guard !testing else { return }
+        preparation?.cancel()
+        let job=Job(text:"",mode:mode,dialect:dialect,size:size,cpu:cpu)
+        let prepare=DispatchWorkItem { EditorEngine.shared.prepare(job) }
+        preparation=prepare
+        DispatchQueue.main.asyncAfter(deadline:.now()+0.15,execute:prepare)
+    }
     var window: NSWindow!
     var item: NSStatusItem!
     var hotkey: EventHotKeyRef?
@@ -74,6 +86,7 @@ final class Refine: NSObject, NSApplicationDelegate, ObservableObject {
             if !self.window.isVisible && self.listening { self.stopHandoff() }
         }
         show()
+        prepareModel()
         if testing {
             DispatchQueue.main.asyncAfter(deadline:.now()+1.0) {
                 guard !self.showSetup, !self.awaitingAccess,
@@ -244,6 +257,8 @@ final class Refine: NSObject, NSApplicationDelegate, ObservableObject {
         }
         let job = Job(text:source,mode:mode,dialect:dialect,size:size,cpu:cpu)
         let instant = direct && selection != nil && mode == "Grammar"
+        preparation?.cancel()
+        let started = ProcessInfo.processInfo.systemUptime
         working = true; status = "Editing on this Mac…"
         item.button?.title = "…"
         if !instant { show() }
@@ -256,6 +271,7 @@ final class Refine: NSObject, NSApplicationDelegate, ObservableObject {
                 case .success(let text):
                     self.output = text; self.last = text; self.original = job.text
                     self.status = text == job.text ? "No changes suggested." : "Review the suggestion before using it."
+                    self.status += String(format:"  ·  %.2f s",ProcessInfo.processInfo.systemUptime-started)
                     if instant && text != job.text && eligibleForDirectEdit(job.text,text),
                        self.selection?.replace(text) == true {
                         self.selection = nil; self.status = "Replaced selection. Copy Original is in the menu."; return
@@ -287,7 +303,20 @@ if CommandLine.arguments.contains("--self-test") {
         do {
             let sample = "She are happy."
             let job = Job(text:sample,mode:"Grammar",dialect:"Original",size:model,cpu:ProcessInfo.processInfo.environment["CI"] == "true")
+            let start=ProcessInfo.processInfo.systemUptime
             let answer = try job.execute()
+            let cold=ProcessInfo.processInfo.systemUptime-start
+            var timings=[Double]()
+            for draft in ["Please check order 92851.", sample, sample, sample] {
+                let test=Job(text:draft,mode:job.mode,dialect:job.dialect,size:model,cpu:job.cpu)
+                let mark=ProcessInfo.processInfo.systemUptime
+                let next=try test.execute()
+                if draft==sample {
+                    timings.append(ProcessInfo.processInfo.systemUptime-mark)
+                    guard next==answer else {print("Warm answer changed:",answer,next); exit(7)}
+                }
+            }
+            print(String(format:"BENCHMARK %@ cold %.3fs warm median %.3fs",model.rawValue,cold,timings.sorted()[1]))
             let normalized = answer.lowercased().replacingOccurrences(of:"’",with:"'")
             let corrected = ["she is happy.", "she's happy."].contains(normalized)
             print(corrected ? "PASS" : "CHECK", model.rawValue, sample, "→", answer)

@@ -8,6 +8,7 @@ on:
       - '*.swift'
       - '*.cpp'
       - '*.hpp'
+      - '*.h'
       - '*.sh'
       - 'CMakeLists.txt'
       - 'models.sha256'
@@ -33,26 +34,15 @@ jobs:
       - name: Type-check Swift and test prompts, setup and release assembly
         run: |
           ./tests/check.sh
-          ./tests/release.sh
+
       - name: Build the app, mount the DMG and test all models
         run: ./build.sh --package
-      - name: Save complete disk image for seven days
-        uses: actions/upload-artifact@v4
-        with:
-          name: Refine-1.1-Offline
-          path: outputs/Refine-1.1-Offline.dmg
-          compression-level: 0
-          retention-days: 7
-          if-no-files-found: error
-      - name: Split the image for GitHub and verify reassembly
-        run: ./scripts/release.sh
-      - name: Publish the first verified 1.1 build
+      - name: Publish verified Refine 2.0 preview
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view v1.1.0 >/dev/null 2>&1; then
-            echo "Release already exists. The new image is available in this run's artifact."
-            exit 0
-          fi
-          folder=$(cat outputs/release-path.txt)
-          gh release create v1.1.0 --target "$GITHUB_SHA" --title "Refine 1.1 for Apple silicon" --notes-file RELEASE.md "outputs/Update-Refine-1.1.zip" "$folder/Download-Refine.zip" "$folder/"*.sha256 "$folder/"*.part??
+          if gh release view v2.0.0 >/dev/null 2>&1; then exit 0; fi
+          cd outputs
+          shasum -a 256 Refine-2.0-Offline.dmg > Refine-2.0-Offline.dmg.sha256
+          gh release create v2.0.0 --prerelease --target "$GITHUB_SHA" --title "Refine 2.0 for Apple silicon · Non-commercial preview" --notes-file ../RELEASE.md Refine-2.0-Offline.dmg{,.sha256}
+          gh release view v2.0.0 --json assets,url

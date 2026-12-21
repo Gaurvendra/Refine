@@ -1,17 +1,9 @@
 import AppKit
 import ApplicationServices
 
-enum WritingModel: String, CaseIterable {
-    case small = "0.6B", medium = "1.7B", large = "4B"
-    var detail: String {
-        switch self {
-        case .small: return "Quick edits"
-        case .medium: return "Everyday writing"
-        case .large: return "Longer rewrites"
-        }
-    }
-    var weight: String { self == .small ? "639 MB" : self == .medium ? "1.83 GB" : "4.28 GB" }
-    var file: String { "Qwen3-\(rawValue)-Q8_0.gguf" }
+enum WritingModel: String {
+    case medium = "1.7B"
+    var file: String { "Qwen3-1.7B-Q8_0.gguf" }
 }
 struct Failure: LocalizedError {
     let errorDescription: String?
@@ -43,7 +35,7 @@ private final class Worker {
         var result=Data()
         while result.count < length {
             guard let chunk=try output.fileHandleForReading.read(upToCount:length-result.count),
-                  !chunk.isEmpty else { throw Failure("Local engine stopped. Try CPU only or a smaller model.") }
+                  !chunk.isEmpty else { throw Failure("Local engine stopped. Try CPU only.") }
             result.append(chunk)
         }
         return result
@@ -64,7 +56,7 @@ private final class Worker {
         let data=try read(Int(header[1])*256+Int(header[2]))
         if header[0]==3 { throw Failure("Try a shorter passage without special model markers.") }
         guard header[0]==0, let answer=String(data:data,encoding:.utf8)
-        else { throw Failure("Incomplete result. Try a shorter passage or a smaller model.") }
+        else { throw Failure("Incomplete result. Try a shorter passage.") }
         return answer
     }
 }
@@ -73,6 +65,7 @@ private final class Worker {
 final class EditorEngine {
     static let shared=EditorEngine()
     private let queue=DispatchQueue(label:"local.refine.inference",qos:.userInitiated)
+    private var grammar: Grammar?
     private var worker: Worker?
     private var expiration: DispatchWorkItem?
     private func releaseWorker() {
@@ -86,6 +79,12 @@ final class EditorEngine {
     func edit(_ job:Job) throws -> String { try queue.sync { try send(job) } }
     private func send(_ job:Job) throws -> String {
         expiration?.cancel()
+        if job.mode == "Grammar" {
+            releaseWorker()
+            if grammar == nil { grammar=try Grammar() }
+            guard let grammar else { throw Failure("Grammar unavailable.") }
+            return try grammar.edit(job.text)
+        }
         if worker?.size != job.size || worker?.cpu != job.cpu || worker?.process.isRunning != true {
             releaseWorker()
             worker=try Worker(job)
@@ -108,9 +107,10 @@ struct Job {
     let text: String, mode: String, dialect: String, size: WritingModel, cpu: Bool
     func execute() throws -> String {
         let value=try EditorEngine.shared.edit(self)
+        if mode == "Grammar" {return value}
         let clean = value.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty, !clean.contains("<think>"), !clean.contains("</think>"), !clean.contains("<|")
-        else { throw Failure("Unexpected response. Original kept. Try another model.") }
+        else { throw Failure("Unexpected response. Original kept.") }
         return String(text.prefix(while: { $0.isWhitespace })) + clean +
             String(text.reversed().prefix(while: { $0.isWhitespace }).reversed())
     }

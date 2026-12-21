@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 app=${1:-"$HOME/Applications/Refine.app"}
 [[ -x "$app/Contents/MacOS/Refine" ]] || { echo "Missing Refine at $app"; exit 1; }
-echo "Verifying installed app signature and all three model files."
+echo "Verifying installed app signature and all model resources."
 codesign --verify --deep --strict "$app"
 manifest="$PWD/models.sha256"
 (cd "$app/Contents/Resources" && shasum -a 256 -c "$manifest")

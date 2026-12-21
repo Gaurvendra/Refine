@@ -20,8 +20,12 @@ final class Refine: NSObject, NSApplicationDelegate, ObservableObject {
     @Published var listening = false
     @Published var focusRequest = 0
     @Published var keyOK = false
-    @Published var size = WritingModel(rawValue: UserDefaults.standard.string(forKey:"size") ?? "") ?? WritingModel.medium { didSet { UserDefaults.standard.set(size.rawValue,forKey:"size"); prepareModel() } }
-    @Published var mode = UserDefaults.standard.string(forKey:"mode") ?? "Grammar" { didSet { UserDefaults.standard.set(mode,forKey:"mode"); prepareModel() } }
+    let size = WritingModel.medium
+    @Published var mode = "Grammar" { didSet {
+        output = ""
+        status = mode == "Grammar" ? "Check English grammar with GECToR." : "Qwen will rewrite your text locally. Review changes carefully."
+        prepareModel()
+    } }
     @Published var dialect = UserDefaults.standard.string(forKey:"dialect") ?? "Original" { didSet { UserDefaults.standard.set(dialect,forKey:"dialect"); prepareModel() } }
     @Published var cpu = UserDefaults.standard.bool(forKey:"cpu") { didSet { UserDefaults.standard.set(cpu,forKey:"cpu"); prepareModel() } }
     @Published var direct = UserDefaults.standard.bool(forKey:"direct") { didSet { UserDefaults.standard.set(direct,forKey:"direct") } }
@@ -31,6 +35,7 @@ final class Refine: NSObject, NSApplicationDelegate, ObservableObject {
     private func prepareModel() {
         guard !testing else { return }
         preparation?.cancel()
+        guard mode=="Grammar" else {return}
         let job=Job(text:"",mode:mode,dialect:dialect,size:size,cpu:cpu)
         let prepare=DispatchWorkItem { EditorEngine.shared.prepare(job) }
         preparation=prepare
@@ -298,38 +303,38 @@ if CommandLine.arguments.contains("--self-test") {
     guard !eligibleForDirectEdit("Pay 20 today","Pay 30 today"),
           !eligibleForDirectEdit("hello@example.com","hello@example.com"),
           eligibleForDirectEdit("she dont know","She doesn’t know.") else { exit(2) }
-    var failures = 0
-    for model in WritingModel.allCases {
-        do {
-            let sample = "She are happy."
-            let job = Job(text:sample,mode:"Grammar",dialect:"Original",size:model,cpu:ProcessInfo.processInfo.environment["CI"] == "true")
-            let start=ProcessInfo.processInfo.systemUptime
-            let answer = try job.execute()
-            let cold=ProcessInfo.processInfo.systemUptime-start
-            var timings=[Double]()
-            for draft in ["Please check order 92851.", sample, sample, sample] {
-                let test=Job(text:draft,mode:job.mode,dialect:job.dialect,size:model,cpu:job.cpu)
-                let mark=ProcessInfo.processInfo.systemUptime
-                let next=try test.execute()
-                if draft==sample {
-                    timings.append(ProcessInfo.processInfo.systemUptime-mark)
-                    guard next==answer else {print("Warm answer changed:",answer,next); exit(7)}
-                }
-            }
-            print(String(format:"BENCHMARK %@ cold %.3fs warm median %.3fs",model.rawValue,cold,timings.sorted()[1]))
-            let normalized = answer.lowercased().replacingOccurrences(of:"’",with:"'")
-            let corrected = ["she is happy.", "she's happy."].contains(normalized)
-            print(corrected ? "PASS" : "CHECK", model.rawValue, sample, "→", answer)
-            if !corrected { failures += 1 }
-        } catch {
-            print(model.rawValue, error.localizedDescription)
-            exit(1)
+    do {
+        func check(_ input:String) throws -> String {
+            try Job(text:input,mode:"Grammar",dialect:"Original",size:.medium,cpu:true).execute()
         }
-    }
-    if failures > 0 {
-        print("Review the displayed suggestions. One or more models missed the grammar example.")
-        print("Grammar check warning. Review edits before applying them.")
-    }
+        let sample="She are happy."
+        let start=ProcessInfo.processInfo.systemUptime
+        let answer=try check(sample)
+        let cold=ProcessInfo.processInfo.systemUptime-start
+        var timings=[Double]()
+        for _ in 0..<11 {
+            let mark=ProcessInfo.processInfo.systemUptime
+            guard try check(sample)==answer else {exit(7)}
+            timings.append(ProcessInfo.processInfo.systemUptime-mark)
+        }
+        print(String(format:"BENCHMARK GECToR cold %.3fs warm median %.3fs",cold,timings.sorted()[5]))
+        var good=0
+        for (draft,target) in [(sample,"She is happy."),("He go to school every day.","He goes to school every day."),("I has a cat.","I have a cat."),("They is late.","They are late.")] {
+            let suggestion=try check(draft)
+            print("CHECK",draft,"→",suggestion)
+            if suggestion==target { good+=1 }
+        }
+        let protected="  foo_bar = 23\n\nwww.example.com\r\n"
+        guard good>=2, try check(protected)==protected, try check("I went to the store yesterday.")=="I went to the store yesterday." else {exit(8)}
+        print("PASS grammar and protected text")
+        if CommandLine.arguments.contains("--rewrite") {
+            let draft="hey can u send me the report today please?"
+            let rewrite=try Job(text:draft,mode:"Professional",dialect:"Original",size:.medium,cpu:true).execute()
+            print("CHECK Professional",rewrite)
+            guard rewrite != draft, rewrite.lowercased().contains("report"), try check(sample)==answer else {exit(9)}
+            print("PASS offline rewrite and return to grammar")
+        }
+    } catch { print("FAIL",error.localizedDescription); exit(1) }
     exit(0)
 }
 let app = NSApplication.shared

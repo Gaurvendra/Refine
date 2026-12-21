@@ -18,16 +18,17 @@ assert info['CFBundleIdentifier']=='local.refine.editor'
 assert 'NSMicrophoneUsageDescription' not in info
 assert pathlib.Path(info['CFBundleIconFile']).read_bytes().startswith(b'icns')
 rows=load('models.sha256').splitlines()
-assert len(rows)==3
-for row,size in zip(rows,['0.6B','1.7B','4B']):
+assert len(rows)==5
+for row in rows:
  h,f=row.split()
- assert re.fullmatch('[0-9a-f]{64}',h) and f=='Qwen3-'+size+'-Q8_0.gguf'
- assert size in load('Engine.swift')
-src=''.join(load(f) for f in ['main.swift','Settings.swift','Engine.swift','prompt.hpp','worker.cpp'])
+ assert re.fullmatch('[0-9a-f]{64}',h)
+assert any('gector-int8.onnx' in row for row in rows)
+assert any('Qwen3-1.7B' in row for row in rows)
+src=''.join(load(f) for f in ['Grammar.swift','Gector.cpp','main.swift','Settings.swift','Engine.swift','prompt.hpp','worker.cpp'])
 assert not any(p in src for p in ['URLSession','https://','http://','AVAudio','NSEvent.addGlobalMonitor'])
 assert 'local.murmur.dictation' not in load('build.sh')
 print('Bundle, manifest, and static runtime checks passed')
 PY
 if [ "$(uname -s)" = Darwin ]; then
- xcrun swiftc -swift-version 5 -typecheck main.swift Engine.swift Settings.swift
+ xcrun swiftc -swift-version 5 -typecheck main.swift Engine.swift Settings.swift Grammar.swift -import-objc-header Gector.h
 fi

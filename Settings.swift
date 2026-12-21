@@ -14,21 +14,15 @@ struct RefineSettings: View {
             ScrollView {
                 VStack(alignment:.leading,spacing:14) {
                     if !owner.trusted && owner.showSetup { permission }
-                    HStack {
-                        Text("Writing model").font(.title3.bold())
-                        Spacer()
-                        Label(owner.cpu ? "CPU only" : "Automatic · Metal",systemImage:"memorychip").foregroundStyle(.secondary)
-                    }
                     HStack(spacing:12) {
-                        ForEach(WritingModel.allCases,id:\.self) { size in modelCard(size) }
+                        engineCard(true)
+                        engineCard(false)
                     }.disabled(owner.working)
-                    HStack {
-                        Text("Writing style").font(.headline)
-                        Spacer()
-                        Picker("Style",selection:$owner.mode) {
-                            ForEach(["Grammar","Professional","Concise","Casual"],id:\.self) { Text($0) }
-                        }.labelsHidden().pickerStyle(.segmented).frame(width:397)
-                    }.disabled(owner.working)
+                    if owner.mode != "Grammar" {
+                        Picker("Rewrite style",selection:$owner.mode) {
+                            ForEach(["Professional","Concise","Casual"],id:\.self) { Text($0) }
+                        }.pickerStyle(.segmented).disabled(owner.working)
+                    }
                     editor
                     if owner.trusted && !owner.keyOK { Text("Shortcut unavailable. Choose another in Advanced.").foregroundStyle(.orange) }
                 }.padding(.horizontal,24).padding(.vertical,16)
@@ -43,7 +37,7 @@ struct RefineSettings: View {
                     }.disabled(owner.working)
                 }
                 Spacer()
-                Text("Saved automatically").font(.caption).foregroundStyle(.secondary).help("Preferences only")
+                Text("Non-commercial use only").font(.caption).foregroundStyle(.secondary)
                 Button("Done") { owner.stopHandoff(); owner.window.close() }.keyboardShortcut(.cancelAction)
             }.padding(.horizontal,24).padding(.vertical,15)
         }.frame(width:700,height:660).background(Color(nsColor:.windowBackgroundColor))
@@ -56,7 +50,7 @@ struct RefineSettings: View {
                 .frame(width:54,height:54).background(.mint.opacity(0.13),in:RoundedRectangle(cornerRadius:15))
             VStack(alignment:.leading,spacing:5) {
                 HStack(spacing:10) {
-                    Text("Refine").font(.system(size:26,weight:.bold,design:.rounded))
+                    Text("Refine 2").font(.system(size:26,weight:.bold,design:.rounded))
                     Label("Offline",systemImage:"lock.fill").font(.caption.weight(.medium)).foregroundStyle(.mint)
                 }
                 Text(owner.trusted && owner.keyOK ? "Select text and press ⌥⌘\(owner.key) to refine it." : "Paste a draft, then press ⌘Return to refine it.")
@@ -91,20 +85,20 @@ struct RefineSettings: View {
             Spacer(minLength:0)
         }.padding(14).background(card,in:RoundedRectangle(cornerRadius:13))
     }
-    func modelCard(_ model:WritingModel) -> some View {
-        let selected = model == owner.size
-        return Button { owner.size = model } label: {
+    func engineCard(_ grammar:Bool) -> some View {
+        let selected = grammar == (owner.mode == "Grammar")
+        return Button { if !selected {owner.mode = grammar ? "Grammar" : "Professional"} } label: {
             VStack(alignment:.leading,spacing:6) {
                 HStack {
-                    Image(systemName:model == .small ? "bolt" : model == .medium ? "text.alignleft" : "square.and.pencil")
+                    Image(systemName:grammar ? "bolt.fill" : "square.and.pencil")
                         .font(.system(size:19,weight:.medium)).foregroundStyle(ink)
                     Spacer()
                     Image(systemName:selected ? "checkmark.circle.fill" : "circle")
                         .foregroundStyle(selected ? ink : Color.secondary.opacity(0.5)).font(.title3)
                 }.padding(.bottom,5)
-                Text("Qwen3 \(model.rawValue)").font(.system(size:17,weight:.semibold))
-                Text(model.detail).foregroundStyle(.secondary)
-                Text("Q8_0   ·   \(model.weight)").font(.system(size:11,weight:.medium,design:.monospaced)).foregroundStyle(ink).padding(.top,4)
+                Text(grammar ? "Grammar" : "Advanced rewrite").font(.system(size:17,weight:.semibold))
+                Text(grammar ? "Fix English grammar and usage" : "Change tone or shorten a draft").foregroundStyle(.secondary)
+                Text(grammar ? "GECToR · RoBERTa INT8" : "Qwen3 1.7B · " + (owner.cpu ? "CPU" : "Metal")).font(.system(size:11,weight:.medium,design:.monospaced)).foregroundStyle(ink).padding(.top,4)
             }.padding(15).frame(maxWidth:.infinity,alignment:.leading)
                 .background(card).overlay(selected ? ink.opacity(0.07) : Color.clear)
                 .clipShape(RoundedRectangle(cornerRadius:13))
@@ -132,7 +126,7 @@ struct RefineSettings: View {
             Divider()
             HStack {
                 Button("Clear") { owner.clear() }
-                Button("Try example") { owner.edited("she dont know if the files has been sent yet.") }.disabled(!owner.source.isEmpty || owner.listening)
+                Button("Try example") { owner.edited("He go to school every day.") }.disabled(!owner.source.isEmpty || owner.listening)
                 Spacer()
                 Button("Copy") { owner.copy(owner.output) }.disabled(owner.output.isEmpty)
                 if owner.selection != nil {
@@ -161,10 +155,10 @@ struct RefineSettings: View {
             Picker("Selection shortcut",selection:$owner.key) {
                 ForEach(["R","E","J"],id:\.self) { Text("⌥⌘"+$0).tag($0) }
             }.onChange(of:owner.key) { _,_ in owner.register() }
-            Picker("English spelling",selection:$owner.dialect) {
+            Picker("Rewrite spelling",selection:$owner.dialect) {
                 ForEach(["Original","US","UK"],id:\.self) { Text($0) }
             }.pickerStyle(.segmented)
-            Toggle("Use CPU only",isOn:$owner.cpu)
+            Toggle("Use CPU only for rewrites",isOn:$owner.cpu)
             Divider()
             Toggle("Replace simple grammar edits immediately",isOn:$owner.direct)
             Text("Selected text may change without review. For important writing, leave this off. Recover your previous text with Copy Original.").foregroundStyle(.secondary)
@@ -175,7 +169,7 @@ struct RefineSettings: View {
             HStack {
                 Button("Restore defaults") {
                     owner.key = "R"; owner.dialect = "Original"; owner.mode = "Grammar"
-                    owner.cpu = false; owner.direct = false; owner.size = .medium; owner.murmur = false
+                    owner.cpu = false; owner.direct = false; owner.murmur = false
                 }
                 Spacer()
                 Button("Done") { advanced = false }.keyboardShortcut(.defaultAction)

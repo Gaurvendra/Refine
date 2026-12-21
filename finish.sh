@@ -24,7 +24,7 @@ mv "$app" "$stage/Refine.app"
 ln -s /Applications "$stage/Applications"
 hdiutil create -volname "Refine Offline" -fs HFS+ -srcfolder "$stage" -format UDZO "$scratch/Refine.dmg"
 hdiutil verify "$scratch/Refine.dmg"
-name=Refine-2.0-Offline
+name=Refine-2.0.1-Offline
 dmg="$downloads/$name.dmg"
 i=1
 if [[ "$mode" == --package && -e "$dmg" ]]; then

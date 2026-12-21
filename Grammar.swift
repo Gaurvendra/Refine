@@ -85,7 +85,24 @@ final class Grammar {
         for i in words.indices {
             let label=labels[Int(tags[starts[i]])]
             var gap=join ?? gaps[i]; join=nil
-            let word=transform(words[i],label)
+            var word=transform(words[i],label)
+            // A predicted form of "be" can fix agreement while changing tense.
+            // Preserve the input tense for an adjacent personal pronoun.
+            if i>1 && word != words[i] {
+                let original=words[i].lowercased()
+                let present=["am","is","are"], past=["was","were"]
+                let pronoun=words[i-1].lowercased()
+                if (present+past).contains(word.lowercased()) &&
+                    (present+past).contains(original) &&
+                    ["i","you","he","she","it","we","they"].contains(pronoun) {
+                    let singular=["he","she","it"].contains(pronoun)
+                    if present.contains(original) {
+                        word=pronoun=="i" ? "am" : (singular ? "is" : "are")
+                    } else {
+                        word=(singular || pronoun=="i") ? "was" : "were"
+                    }
+                }
+            }
             if !word.isEmpty {
                 if out.isEmpty && i>1 {gap=gaps[1]}
                 if i==1 && !out.isEmpty {gap=" "}

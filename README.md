@@ -2,7 +2,7 @@
 
 An offline English editor for Apple silicon Macs running macOS 14 or later. **Personal, non-commercial use only** under the [GECToR checkpoint terms](https://huggingface.co/Zaid-Hossain/gector-roberta-onnx). See [third-party notices](NOTICE.md).
 
-[Download Refine 2.0 for Mac](https://github.com/Gaurvendra/Refine/releases/download/v2.0.0/Refine-2.0-Offline.dmg) · [Release and SHA-256](https://github.com/Gaurvendra/Refine/releases/tag/v2.0.0)
+[Download Refine 2.0.1 for Mac](https://github.com/Gaurvendra/Refine/releases/download/v2.0.1/Refine-2.0.1-Offline.dmg) · [Release and SHA-256](https://github.com/Gaurvendra/Refine/releases/tag/v2.0.1)
 
 Quit any running copy. Back up version 1 if you want to keep its other Qwen sizes. Drag Refine from the disk image to Applications and launch it. Both models are inside the app. The preview is ad-hoc signed and has no Apple notarization. If macOS blocks launch, verify the source and checksum before using Privacy & Security → Open Anyway.
 

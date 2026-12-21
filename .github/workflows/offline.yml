@@ -37,12 +37,12 @@ jobs:
 
       - name: Build the app, mount the DMG and test all models
         run: ./build.sh --package
-      - name: Publish verified Refine 2.0 preview
+      - name: Publish verified Refine 2.0.1 preview
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view v2.0.0 >/dev/null 2>&1; then exit 0; fi
+          if gh release view v2.0.1 >/dev/null 2>&1; then exit 0; fi
           cd outputs
-          shasum -a 256 Refine-2.0-Offline.dmg > Refine-2.0-Offline.dmg.sha256
-          gh release create v2.0.0 --prerelease --target "$GITHUB_SHA" --title "Refine 2.0 for Apple silicon · Non-commercial preview" --notes-file ../RELEASE.md Refine-2.0-Offline.dmg{,.sha256}
-          gh release view v2.0.0 --json assets,url
+          shasum -a 256 Refine-2.0.1-Offline.dmg > Refine-2.0.1-Offline.dmg.sha256
+          gh release create v2.0.1 --prerelease --target "$GITHUB_SHA" --title "Refine 2.0.1 for Apple silicon · Non-commercial preview" --notes-file ../RELEASE.md Refine-2.0.1-Offline.dmg{,.sha256}
+          gh release view v2.0.1 --json assets,url

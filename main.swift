@@ -325,7 +325,7 @@ if CommandLine.arguments.contains("--self-test") {
             if suggestion==target { good+=1 }
         }
         let protected="  foo_bar = 23\n\nwww.example.com\r\n"
-        guard good>=2, try check(protected)==protected, try check("I went to the store yesterday.")=="I went to the store yesterday." else {exit(8)}
+        guard good==4, try check("They were late.")=="They were late.", try check(protected)==protected, try check("I went to the store yesterday.")=="I went to the store yesterday." else {exit(8)}
         print("PASS grammar and protected text")
         if CommandLine.arguments.contains("--rewrite") {
             let draft="hey can u send me the report today please?"

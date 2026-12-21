@@ -12,12 +12,12 @@ final class Grammar {
         guard let root=Bundle.main.resourceURL else { throw Failure("Missing grammar resources.") }
         path=root.appendingPathComponent("gector-int8.onnx").path
         func lines(_ file:String) throws -> [String] {
-            try String(contentsOf:root.appendingPathComponent(file),encoding:.utf8).components(separatedBy:"\n")
+            try String(contentsOf:root.appendingPathComponent(file),encoding:.utf8).components(separatedBy:.newlines).filter { !$0.isEmpty }
         }
         labels=try lines("labels.txt")
         let table=try lines("bpe.txt")
         bytes=table[0].split(separator:" ").compactMap { Int64($0) }
-        guard bytes.count==256, labels.count>=5001, labels[1]=="$KEEP" else {throw Failure("Invalid grammar tables.")}
+        guard bytes.count==256, labels.count>=5001, labels[1]=="$KEEP" else {throw Failure("Invalid grammar tables. Bytes \(bytes.count), labels \(labels.count).")}
         for (rank,line) in table.dropFirst().enumerated() {
             let f=line.split(separator:" ").compactMap { Int64($0) }
             if f.count==3 { ranks[f[0]*65536+f[1]]=(rank,f[2]) }

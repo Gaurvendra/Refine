@@ -41,7 +41,37 @@ cp "$ort/LICENSE" "$res/ONNXRuntime-LICENSE.txt"
 cp "$ort/ThirdPartyNotices.txt" "$res/ONNXRuntime-ThirdPartyNotices.txt"
 xcrun clang++ -std=c++17 -O3 -I"$ort/include" -c Gector.cpp -o work/Gector.o
 xcrun --sdk macosx swiftc -sdk "$sdk" -swift-version 5 -O -target arm64-apple-macos14.0 main.swift Engine.swift Settings.swift Grammar.swift -import-objc-header Gector.h work/Gector.o -L"$ort/lib" -lonnxruntime -lc++ -Xlinker -rpath -Xlinker @executable_path/../Frameworks -framework Carbon -framework ApplicationServices -framework AppKit -framework SwiftUI -o "$bin/Refine"
-echo "2/4  Preparing the offline inference engine"
+echo "2/4  Verifying GECToR"
+get_models() {
+while read -r hash file; do
+    if [[ "$file" == *.gguf && $1 == grammar ]] || [[ "$file" != *.gguf && $1 == rewrite ]]; then continue; fi
+    path="$weights/$file"
+    if [[ ! -f "$path" ]] || ! check "$hash" "$path"; then
+        if [[ "$file" == *.gguf ]]; then
+            url="https://huggingface.co/Qwen/Qwen3-1.7B-GGUF/resolve/main/$file"
+        else
+            url="https://huggingface.co/Zaid-Hossain/gector-roberta-onnx/resolve/090bbffce6ebae66186313105b70242e3ee9252a/$file"
+        fi
+        echo "Downloading $file"
+        if [[ -s "$path.partial" ]]; then
+            if ! check "$hash" "$path.partial"; then
+                curl --fail --location --retry 4 --proto '=https' --proto-redir '=https' --continue-at - -o "$path.partial" "$url" || true
+            fi
+        fi
+        if [[ ! -f "$path.partial" ]] || ! check "$hash" "$path.partial"; then
+            fetch "$url" "$path.partial"
+        fi
+        check "$hash" "$path.partial" || fail "Invalid weight file. Reopen installer to retry."
+        mv "$path.partial" "$path"
+    fi
+    cp -c "$path" "$res/$file" 2>/dev/null || cp "$path" "$res/$file"
+done < models.sha256
+}
+get_models grammar
+python3 scripts/tokenizer.py "$res/tokenizer.json" > "$res/bpe.txt"
+codesign --force --sign - "$frameworks/$lib"
+"$bin/Refine" --self-test
+echo "3/4  Preparing the offline inference engine"
 if ! command -v cmake >/dev/null; then
     archive=cmake-3.31.6-macos-universal.tar.gz
     base=https://github.com/Kitware/CMake/releases/download/v3.31.6
@@ -67,30 +97,7 @@ deps=$(xcrun otool -L "$bin/refine-worker")
 if printf '%s\n' "$deps" | tail -n +2 | grep -Ev '^[[:space:]]+/(System/Library|usr/lib)/'; then
     fail "Worker has dependencies outside macOS."
 fi
-echo "3/4  Verifying GECToR and Qwen3"
-while read -r hash file; do
-    path="$weights/$file"
-    if [[ ! -f "$path" ]] || ! check "$hash" "$path"; then
-        if [[ "$file" == *.gguf ]]; then
-            url="https://huggingface.co/Qwen/Qwen3-1.7B-GGUF/resolve/main/$file"
-        else
-            url="https://huggingface.co/Zaid-Hossain/gector-roberta-onnx/resolve/090bbffce6ebae66186313105b70242e3ee9252a/$file"
-        fi
-        echo "Downloading $file"
-        if [[ -s "$path.partial" ]]; then
-            if ! check "$hash" "$path.partial"; then
-                curl --fail --location --retry 4 --proto '=https' --proto-redir '=https' --continue-at - -o "$path.partial" "$url" || true
-            fi
-        fi
-        if [[ ! -f "$path.partial" ]] || ! check "$hash" "$path.partial"; then
-            fetch "$url" "$path.partial"
-        fi
-        check "$hash" "$path.partial" || fail "Invalid weight file. Reopen installer to retry."
-        mv "$path.partial" "$path"
-    fi
-    cp -c "$path" "$res/$file" 2>/dev/null || cp "$path" "$res/$file"
-done < models.sha256
-python3 scripts/tokenizer.py "$res/tokenizer.json" > "$res/bpe.txt"
+get_models rewrite
 echo "4/4  Signing and verifying the app"
 sign_args=(--force --sign -)
 if [[ -n "${REFINE_APP_IDENTITY:-}" ]]; then
